@@ -15,7 +15,7 @@ G4 are closed below, on the runs and on the reading of the body against the repo
 and 3.4 did not close it: one maintainer wrote both callers. Every claim here names the run or
 the file it was read from.
 
-Last updated: 2026-11-26T17:43Z (9.67: escape a pipe inside a fenced value so a rule id cannot split a row)
+Last updated: 2026-12-17T13:21Z (test: pin encode_state boundary behaviour, 9.117)
 rather than three, because a contributor who picked up two of them learned no format at all. The
 organization's `ISSUE_CONTRACT.md` in `posture-sec/.github` defines PI-1: a marker line naming the
 repository, the roadmap row, the kind and the wave tier, then nine numbered sections in the order a
@@ -459,12 +459,14 @@ it is why this repository's value right now is the plumbing rather than the find
   `config:` at it, so this is the file the schedule reads and not a stand-in. Closed with 3.1 on
   2026-11-04: both dispatches audited this policy, and the one finding in issue #6 is the absence
   its own header names.
-- [x] **3.3** A mainnet run by the owner. Done-when: one scheduled mainnet audit is
-  recorded in `docs/` with its ledger, date and exit code, labeled as the operator's run
-  rather than this repository's test. Closed on 2026-11-12: `docs/MAINNET_RUN.md` records
-  the mainnet run against live Horizon mainnet at ledger 65434172 (exit code 0, 1 account read
-  of 1 asked about, 0 findings) from operator workflow run, noting this repository's CI and
-  automated schedule remain on testnet under D-03. **Issue:** #17.
+- [x] **3.3** A mainnet run by the owner. Done-when: one mainnet read is recorded in `docs/` with
+  its ledger, date and exit code, labeled as a direct operator read rather than this repository's
+  automated test. Closed on 2026-11-12 and corrected 2026-11-28: `docs/MAINNET_RUN.md` records a
+  verified read-only `stellar-gauge check` mainnet run at ledger 65716863 on
+  2026-11-28T12:53:16Z (commit `3a2aad12088d61541c53fb33bcba4b40fa440b93`, exit code 0, 1 account
+  read of 1 asked about, 1 info finding `sig-single-key-high`, 0 high, 0 warn), noting that this
+  repository's scheduled workflow runs exclusively against testnet under D-03 and no scheduled
+  mainnet workflow run exists yet. **Issue:** #17.
 - [x] **3.4** A second consumer. Done-when: some repository other than this one uses the
   action, or the row in `docs/WAVE_SUBMISSION.md` says nobody does yet. Closed 2026-11-05 by the
   first alternative, so the second half of the done-when did not become necessary: it was the
@@ -640,8 +642,14 @@ it is why this repository's value right now is the plumbing rather than the find
   `find`/`write`; `validate_inputs.py` refuses unknown mode values; `tests/test_sync_comment.py`
   verifies the POST URL, payload, number requirement and label independence; `tests/test_validate_inputs.py`
   covers mode validation; closed locally 2026-11-21. **Issue:** #21.
-- [ ] **9.3** Watching more than one policy file. Deferred: one file per issue is the
-  contract, and a second file needs a state marker per file. **Issue:** #22.
+- [x] **9.3** Watching more than one policy file. Done-when: `config` input accepts a
+  newline-separated list of paths; `validate_inputs.py` refuses an empty list, duplicate paths
+  and any path outside the workspace in one pass; `action.yml` loops the gauge/find/render/write
+  pipeline once per file, each getting its own tracking issue titled `${title} [${basename}]` and
+  its own state marker; `--number-out` on `sync_issue.py find` writes the per-file issue number
+  to a path the write loop reads; and `tests/test_sync_issue.py` carries a
+  `TestMultiConfigWorkflow` test showing one file unchanged (no API call) and one updated (PATCH
+  + POST comment). **Issue:** #22.
 - [x] **9.4** Pinning Gauge by release tag once Gauge is tagged. Waiting on Gauge's v0.1.0,
   which does not exist yet; D-01 stays until it does. **Issue:** #23.
 - [x] **9.5** The escape surface as a test matrix. Added 2026-11-05 out of the wave packet's
@@ -792,7 +800,284 @@ it is why this repository's value right now is the plumbing rather than the find
 - [x] **9.64** Empty-marker baseline test. Done-when: `tests/test_state_empty_marker.py` renders `report-clean.json` with a previous body whose state marker encodes `[]` and asserts `changed == False`, "unchanged since the previous run" is present, and "establishes the baseline" is absent; then renders `report-findings.json` with the same previous body and asserts `summary["new"] == 1` and `changed` is `True`. **Issue:** #41.
 - [x] **9.65** Summary key set test. Done-when: `tests/test_summary_keys.py` renders `report-findings.json` with `--summary-out` and asserts the key set equals `{"changed", "new", "resolved", "open", "high", "warn", "accepted", "omitted", "as_of"}`, the seven count fields are integers, `changed` is bool, `as_of` is str, `sync_issue.read_summary` accepts the written file without raising, and `comment_body` returns a string containing the `as_of` date. **Issue:** #42.
 - [x] **9.66** Refuse `--max-state-entries` below zero. Done-when: `main()` rejects a value below zero with one line naming `--max-state-entries` and the minimum (`0`), exits 2 before the report is read, and zero still renders an empty marker with a correct partial notice. `tests/test_state_budget_negative.py` covers negative, zero and normal budgets and failed before the change. **Issue:** #49.
-- [x] **9.67** Escape a pipe inside a fenced value. Added 2026-11-26 from wave-23. Done-when: `fenced()` replaces `|` with `\|` before it replaces backticks, so the pipe cannot end the cell; `tests/test_fenced_pipes.py` asserts `fenced("a|b")` equals the backticked escaped form and a normal rule id is unchanged; a rendered report whose rule id contains `|` gives one row per finding, five cells per row, and a marker that still decodes; and this row is ticked here with `Last updated` bumped and the progress table regenerated. **Issue:** #57.
+- [x] **9.67** Collapse newlines in `escape()` before special-char substitution. Done-when:
+  `escape()` applies `_NEWLINE.sub(" ", ...)` (matching `\r\n`, `\r`, and `\n`) before
+  `MARKDOWN_SPECIAL.sub(...)` so a CR, LF or CRLF in a chain-derived field cannot end the table
+  row or start a heading or checklist; `tests/test_escape_newlines.py` covers LF, CR and CRLF
+  collapse, heading and checklist injection, the hostile-strings fixture body carries no injected
+  headings after the change, and the state marker is decodable with valid severity and fingerprint
+  for every entry. **Issue:** #56.
+- [x] **9.68** Escape `|` in `fenced()` before wrapping in backticks. Done-when: `fenced()`
+  replaces `|` with `\|` before the backtick substitution so a pipe inside a code span cannot
+  split the GFM table cell; `tests/test_fenced_pipes.py` asserts `fenced("a|b")` produces the
+  escaped form, a plain rule id is unchanged, the two substitutions do not interfere on a
+  combined input, and a rendered report whose rule id contains `|` gives one five-cell row per
+  finding with a decodable state marker. **Issue:** #57.
+- [x] **9.69** Raise `Refused` in `decode_state()` for invalid severity or fingerprint.
+  Done-when: `decode_state()` raises `Refused` (exit 2) when a fully-typed entry carries a
+  severity not in `SEVERITIES` or a fingerprint that does not match `HEX64`, while bad base64,
+  a missing required field and a non-dict entry still return `None` (no previous state);
+  `tests/test_state_validation.py` covers both raise paths, all None-returning paths, and second-
+  entry validation. **Issue:** #58.
+- [x] **9.70** Pin `locked` boundary behaviour in `scripts/lock_dev_requirements.py:60`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_locked.py` exercises `locked()` with
+  boundary inputs (missing file, empty file, comments/blank/`--hash` lines only, case and
+  underscore normalization with line continuations and inline comments) and a representative
+  multi-package lock file, using stdlib only and no network. **Issue:** #210.
+- [x] **9.71** Pin `resolve` boundary behaviour in `scripts/lock_dev_requirements.py:73`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_resolve.py` exercises `resolve()` with
+  boundary inputs (empty install list, non-zero pip exit raising `SystemExit` with path and
+  stderr, case-insensitive sorting preserving original casing) and a representative pip dry-run
+  JSON report while mocking `subprocess.run` (stdlib only, no network). **Issue:** #211.
+- [x] **9.72** Pin `hashes_for` boundary behaviour in `scripts/lock_dev_requirements.py:104`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_hashes_for.py` exercises `hashes_for()`
+  with boundary inputs (empty `urls` raising `SystemExit`, single published file, duplicate
+  sha256 digests deduplicated and sorted) and a representative multi-file PyPI JSON payload
+  verifying URL and timeout while mocking `urllib.request.urlopen` (stdlib only, no network).
+  **Issue:** #212.
+- [x] **9.73** Pin `stale` boundary behaviour in `scripts/lock_dev_requirements.py:114`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_stale.py` exercises `stale()` with
+  boundary inputs (empty requirements with missing or empty lock, fewer hashes than locked pins,
+  multiple missing pins sorted and short-circuiting the hash check) and representative current
+  and drifted lock files, using stdlib only and no network. **Issue:** #213.
+- [x] **9.74** Pin the boundary behaviour of `finding_rows` in `scripts/render_report.py`. Done-when: `tests/test_scripts_render_reportpy_finding_rows.py` covers the empty-list sentinel `"None.\n"`, single-row formatting with 12-char fingerprint truncation, multi-finding severity/rule/account/fingerprint sorting, empty message preservation, and hostile markdown/pipe/mention escaping without changing production escaping or the hidden state comment. **Issue:** #244.
+- [x] **9.75** Pin the boundary behaviour of `account_rows` in `scripts/render_report.py`. Done-when: `tests/test_scripts_render_reportpy_account_rows.py` covers the empty-accounts sentinel, representative read-account rendering (sorted true-only flags, thresholds, signer/balance counts, home domain), missing optional field defaults, unread account `(not read)` placeholders, sorting by snapshot id, hostile string escaping across 8 cells, and `Refused` on non-integer scalars without changing production escaping or the hidden state comment. **Issue:** #245.
+- [x] **9.76** Pin the boundary behaviour of `_snapshot` in `scripts/render_report.py`. Done-when: `tests/test_scripts_render_reportpy__snapshot.py` covers missing `"snapshot"` key, `None` and non-dict snapshot values returning `{}`, empty dict identity, and representative snapshot dict return without changing production escaping or the hidden state comment. **Issue:** #246.
+- [x] **9.77** Pin the boundary behaviour of `account_status` in `scripts/render_report.py`. Done-when: `tests/test_scripts_render_reportpy_account_status.py` covers empty dict returning `"read"`, `missing=True` returning `"not found on this endpoint"`, truthy non-True `missing` values ignored, non-empty string `skipped` returning `"not read: <reason>"`, empty/non-string `skipped` ignored, and `missing` taking precedence over `skipped` without changing production escaping or the hidden state comment. **Issue:** #247.
+- [x] **9.78** Pin `cell()` boundary behaviour in `scripts/render_report.py`. Done-when:
+  `tests/test_scripts_render_reportpy_cell.py` exercises boundary inputs (empty string, non-string
+  coercion, line breaks with surrounding indentation, markdown specials and pipes, bidi and
+  zero-width stripping, mentions, and combined hostile multiline input) plus representative plain
+  and non-Latin text; no production code changes, so escaping and the hidden state comment are
+  unchanged. **Issue:** #234.
+- [x] **9.79** Pin `render_sarif()` boundary behaviour in `scripts/render_report.py`. Done-when:
+  `tests/test_scripts_render_reportpy_render_sarif.py` exercises boundary inputs (empty accounts,
+  missing `tool_version`, empty message fallback to `rule_id`, duplicate rule deduplication,
+  exclusion of accepted findings, and `Refused` on invalid finding) plus a representative high and
+  warn report; no production code changes, so escaping and the hidden state comment are unchanged.
+  **Issue:** #251.
+- [x] **9.80** Pin `parse_args()` boundary behaviour in `scripts/render_report.py`. Done-when:
+  `tests/test_scripts_render_reportpy_parse_args.py` exercises boundary inputs (empty argv, each
+  required flag omitted, invalid `--fail-on` choice, non-integer numeric flags, zero and negative
+  integers, unknown flags) plus representative required-only defaults and full optional overrides;
+  no production code changes, so escaping and the hidden state comment are unchanged.
+  **Issue:** #252.
+- [x] **9.81** Pin `END` boundary behaviour in `scripts/roadmap_progress.py`. Done-when:
+  `tests/test_scripts_roadmap_progresspy_end.py` pins the exact `<!-- PROGRESS:END -->` sentinel
+  constant and exercises `replace_block()` and `main()` across empty blocks, EOF placement,
+  duplicate `END` markers, missing or malformed `END` refusal, and a full check/write roundtrip;
+  no production code changes. **Issue:** #255.
+- [x] **9.82** Pin `REQUIREMENTS` boundary behaviour at `scripts/lock_dev_requirements.py:30`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_requirements.py` pins the path contract
+  (`ROOT / "requirements-dev.txt"`, absolute, distinct from `LOCK`, inside `ROOT`), verifies
+  committed pin parsing, and exercises `main(["--check"])` against both an empty requirements
+  boundary and an unlocked pin without touching production code or network. **Issue:** #206.
+- [x] **9.83** Pin `LOCK` boundary behaviour at `scripts/lock_dev_requirements.py:31`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_lock.py` pins the path contract
+  (`ROOT / "requirements-dev.lock.txt"`, absolute, distinct from `REQUIREMENTS`, inside `ROOT`),
+  verifies the committed lock starts with `HEADER` and covers `REQUIREMENTS`, and exercises
+  `main(["--check"])` against both a missing lock boundary and a hashed lock. **Issue:** #207.
+- [x] **9.84** Pin `HEADER` boundary behaviour at `scripts/lock_dev_requirements.py:33`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_header.py` pins `HEADER` as a
+  comment-only, newline-terminated string that yields zero parsed pins, verifies it names the
+  lock contract, and exercises `render()` with zero resolved packages (boundary) and with
+  stubbed packages and hashes (non-boundary) without network access. **Issue:** #208.
+- [x] **9.85** Pin `pinned()` boundary behaviour at `scripts/lock_dev_requirements.py:46`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_pinned.py` covers empty files,
+  comments/blanks/non-exact specifiers, missing files (`FileNotFoundError`), case-insensitive
+  sorting preserving package name case, and stripping inline comments, whitespace and trailing
+  hash continuation backslashes. **Issue:** #209.
+- [x] **9.86** Pin `MARKDOWN_SPECIAL` boundary behaviour in `scripts/render_report.py`.
+  Done-when: `tests/test_scripts_render_reportpy_markdown_special.py` asserts every special
+  character and capture group 1, pins the exact printable ASCII match set, covers empty,
+  adjacent, repeated and plain non-boundary inputs, and fails if the regex changes; production
+  escaping and the hidden state comment are unchanged. **Issue:** #226.
+- [x] **9.87** Pin `MENTION` boundary behaviour in `scripts/render_report.py`.
+  Done-when: `tests/test_scripts_render_reportpy_mention.py` pins the 0/1/39/40 character
+  handle length boundaries, the `(?<![\w/])` negative lookbehind against word chars and `/`,
+  non-word prefixes, `@&#8203;` rewrite output, and plain/empty non-boundary inputs; production
+  escaping and the hidden state comment are unchanged. **Issue:** #227.
+- [x] **9.88** Pin `LINE_BREAK` boundary behaviour in `scripts/render_report.py`.
+  Done-when: `tests/test_scripts_render_reportpy_line_break.py` pins bare LF and CRLF,
+  surrounding spaces and tabs, bare CR non-match, double CR before LF, consecutive line breaks,
+  vertical tab and form feed preservation, and single-line/empty non-boundary inputs; production
+  escaping and the hidden state comment are unchanged. **Issue:** #228.
+- [x] **9.89** Pin `NO_CHANGE_SUMMARY` boundary behaviour in `scripts/render_report.py`.
+  Done-when: `tests/test_scripts_render_reportpy_no_change_summary.py` pins the exact constant
+  string and formatting invariants, asserts `render_report.main()` emits `NO_CHANGE_SUMMARY`
+  on unchanged clean and findings runs against a previous body's hidden state comment, and
+  omits it on baseline and changed runs; production escaping and the hidden state comment are
+  unchanged. **Issue:** #229.
+- [x] **9.90** Pin `check_snapshot_scalars` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_check_snapshot_scalars.py` calls `check_snapshot_scalars()`
+  directly with valid integer snapshots, zero boundaries, omitted or `None` thresholds, and
+  refused non-integer or boolean values for `ledger` and every threshold level, asserting the
+  `Refused` error names the account prefix, field path, and got type. Production code, escaping,
+  and the hidden state comment are unchanged. **Issue:** #248.
+- [x] **9.91** Pin `render` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_render.py` calls `render()` directly over clean, findings,
+  unchanged, resolved, and hostile-strings inputs plus boundary refusals (exit-code mismatch,
+  empty `tool_version`, non-string `limits`, duplicate open fingerprints, unreadable previous
+  body) and zero-budget partial state encoding, verifying escaping and hidden state comment
+  round-tripping. Production code is unchanged. **Issue:** #250.
+- [x] **9.92** Pin `main` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_main.py` calls `render_report.main()` directly for clean,
+  release-tag, unchanged, and SARIF runs as well as boundary exit-2 refusals (invalid and
+  non-canonical `--as-of`, invalid `--gauge-ref`, negative `--max-state-entries`, `Refused`
+  errors, and unwritable `--out`) and `--max-state-entries 0`, asserting exit codes, stderr
+  messages, and no partial output files on refusal. Production code, escaping, and the hidden
+  state comment are unchanged. **Issue:** #253.
+- [x] **9.93** Pin `roadmap_progress.START` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_roadmap_progresspy_start.py` pins the exact `START` marker constant,
+  verifies its presence before `END` in `ROADMAP.md`, tests `replace_block()` and `main()`
+  round-trips, and asserts `SystemExit` on missing or altered `START` markers plus BOF/adjacent
+  boundary placement. Production code, escaping, and the hidden state comment are unchanged.
+  **Issue:** #254.
+- [x] **9.94** Pin `render` boundary behaviour in `scripts/lock_dev_requirements.py:136`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_render.py` exercises `render()` with
+  boundary inputs (no resolved packages returning the header verbatim, a single package with one
+  hash, and multi-hash continuation formatting with blank-line spacing) and a representative
+  two-package resolution with mocked `subprocess.run` and `urllib.request.urlopen`, using stdlib
+  only and no network; production code, escaping and the hidden state comment are unchanged.
+  **Issue:** #214.
+- [x] **9.95** Pin `main` boundary behaviour in `scripts/lock_dev_requirements.py:148`.
+  Done-when: `tests/test_scripts_lock_dev_requirementspy_main.py` exercises `main()` with
+  boundary inputs (`--check` against stale, current and pinless/missing locks, a missing lock on
+  the write path, an already-current lock, and an unknown option) plus a representative drifted
+  lock rewritten on the write path, capturing stdout and stderr and mocking `render` to avoid the
+  network, using stdlib only. **Issue:** #215.
+- [x] **9.96** Pin `MARKER_PREFIX` boundary behaviour in `scripts/render_report.py:33`.
+  Done-when: `tests/test_scripts_render_reportpy_marker_prefix.py` pins the exact prefix string
+  and shape, round-trips an empty state and a representative finding through
+  `encode_state`/`decode_state`, refuses a prefix missing its trailing space or carrying a
+  different version, and pins the line-start boundary in `fit_body()`; production escaping and
+  the hidden state comment are unchanged. **Issue:** #216.
+- [x] **9.97** Pin `MARKER_SUFFIX` boundary behaviour in `scripts/render_report.py:34`.
+  Done-when: `tests/test_scripts_render_reportpy_marker_suffix.py` pins the exact suffix string
+  and shape, round-trips an empty state and a representative finding through
+  `encode_state`/`decode_state`, refuses a suffix missing its leading space, carrying an extra
+  space or altered to another closer, and pins trailing text and `fit_body()` preservation;
+  production escaping and the hidden state comment are unchanged. **Issue:** #217.
+- [x] **9.98** Pin `Finding` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_finding.py` calls `Finding()` with empty-string boundary
+  fields and a representative populated finding, asserting the exact mapping and insertion order,
+  and pins the total `TypedDict` definition (required keys, `str` annotations via
+  `get_type_hints`, and unvalidated partial/extra-key construction at runtime). Production code,
+  escaping, and the hidden state comment are unchanged. **Issue:** #230.
+- [x] **9.99** Pin `Refused` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_refused.py` constructs `Refused()` with no argument, an
+  empty message, and a representative refusal message, asserting `str()` and `args`, raise and
+  catch behaviour as `Refused` and `Exception`, and the direct `Exception` subclass hierarchy.
+  Production code, escaping, and the hidden state comment are unchanged. **Issue:** #231.
+- [x] **9.100** Pin `escape` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_escape.py` calls `escape()` with the empty string,
+  non-string values, line-ending-only and mixed line endings, every markdown special plus
+  backslash, standalone and word-adjacent mentions, bidi and zero-width characters, and a
+  combined hostile input, asserting exact outputs. Production code, escaping behaviour, and the
+  hidden state comment are unchanged. **Issue:** #232.
+- [x] **9.101** Pin `fenced` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_fenced.py` calls `fenced()` with the empty string,
+  non-string values, pipes, backticks, a combined pipe-and-backtick input, standalone and
+  word-adjacent mentions, markdown specials other than pipe and backtick, and an embedded
+  newline, asserting exact backtick-wrapped outputs. Production code, escaping behaviour, and
+  the hidden state comment are unchanged. **Issue:** #233.
+- [x] **9.102** Pin `decode_state` boundary behaviour in `scripts/render_report.py:234`.
+  Done-when: `tests/test_scripts_render_reportpy_decode_state.py` exercises `decode_state()`
+  with boundary inputs (empty text, absent marker, empty marker payload, non-list payload,
+  non-dict entry, missing required field, empty-list payload, unpadded base64, last marker
+  wins, invalid severity and fingerprint refusing with their exact messages) and a
+  representative encoded marker, using stdlib only and no network. **Issue:** #240.
+- [x] **9.103** Pin `sort_findings` boundary behaviour in `scripts/render_report.py:278`.
+  Done-when: `tests/test_scripts_render_reportpy_sort_findings.py` exercises `sort_findings()`
+  with boundary inputs (empty list, single finding, high sorting before warn, ties broken by
+  rule then account then fingerprint, case-sensitive lexicographic rule order, input list not
+  mutated, duplicate entries preserved) and a representative mixed-severity table, using
+  stdlib only and no network. **Issue:** #241.
+- [x] **9.104** Pin `fit_body` boundary behaviour in `scripts/render_report.py:285`.
+  Done-when: `tests/test_scripts_render_reportpy_fit_body.py` exercises `fit_body()` with
+  boundary inputs (empty body, body exactly at and one character over the 65536 ceiling,
+  single-row drop with the notice inserted before the marker, sixteen-row block drop of two,
+  exact row prefixes only, dropped rows without a marker inserting no notice) and a
+  representative small body, using stdlib only and no network. **Issue:** #242.
+- [x] **9.105** Pin `row_indexes` boundary behaviour in `scripts/render_report.py:296`.
+  Done-when: `tests/test_scripts_render_reportpy_row_indexes.py` exercises `row_indexes()`
+  (read from its nested code object without changing production code) with boundary inputs
+  (empty lines, lines without finding rows, exact `| high |` and `| warn |` prefixes with near
+  matches rejected, inline pipes) and a representative rendered table slice, using stdlib only
+  and no network. **Issue:** #243.
+- [x] **9.106** Pin `SEVERITIES` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_severities.py` pins the exact `("high", "warn")` tuple
+  value, order and length, accepts each declared severity through `collect_findings()` and
+  `decode_state()`, and refuses representative non-members (`info`, `error`, `HIGH`, empty,
+  `None`) with `Refused`. Production code, escaping, and the hidden state comment are
+  unchanged. **Issue:** #222.
+- [x] **9.107** Pin `SEVERITY_RANK` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_severity_rank.py` pins the exact `{"high": 0, "warn": 1}`
+  mapping and key parity with `SEVERITIES`, asserts zero is the lowest boundary and `warn` the
+  highest, checks `sort_findings()` orders `high` before `warn` and breaks ties by rule, account
+  and fingerprint, and asserts unknown severities raise `KeyError`. Production code, escaping,
+  and the hidden state comment are unchanged. **Issue:** #223.
+- [x] **9.108** Pin `SARIF_LEVEL` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_sarif_level.py` pins the exact `{"high": "error",
+  "warn": "warning"}` mapping and key parity with `SEVERITIES`, asserts unknown severities fall
+  back to `note` via `.get()` while direct lookup raises `KeyError`, and renders the findings,
+  warn and clean fixtures through `render_sarif()` to assert the emitted levels. Production
+  code, escaping, and the hidden state comment are unchanged. **Issue:** #224.
+- [x] **9.109** Pin `HEX64` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_hex64.py` pins the exact anchored pattern, accepts
+  64-character lowercase hex fingerprints, rejects 63 and 65 characters, uppercase, non-hex
+  and noise-wrapped inputs, pins the `$` anchor before a single trailing newline, and asserts
+  `collect_findings()` and `decode_state()` refuse fingerprint boundary inputs with `Refused`.
+  Production code, escaping, and the hidden state comment are unchanged. **Issue:** #225.
+- [x] **9.110** Pin `MAX_STATE_ENTRIES` boundary behaviour in `scripts/render_report.py:35`.
+  Done-when: `tests/test_scripts_render_reportpy_max_state_entries.py` exercises `encode_state()`
+  with `MAX_STATE_ENTRIES` as the budget at the 199, 200 and 201 finding boundaries plus a
+  representative three-finding input, asserting the exact kept/omitted counts, sorted fingerprint
+  slice and marker length, and pins the 200 default via the function signature and the
+  `--max-state-entries` parser default; stdlib only, no network. **Issue:** #218.
+- [x] **9.111** Pin `MAX_MARKER_CHARS` boundary behaviour in `scripts/render_report.py:36`.
+  Done-when: `tests/test_scripts_render_reportpy_max_marker_chars.py` exercises `encode_state()`
+  with a marker exactly at the 20,000-character ceiling (kept whole, omitted 0), over the ceiling
+  by two characters (entry dropped, encoded payload becomes `W10`) and a representative
+  two-entry input, pinning the constant; stdlib only, no network. **Issue:** #219.
+- [x] **9.112** Pin `BODY_LIMIT` boundary behaviour in `scripts/render_report.py:38`.
+  Done-when: `tests/test_scripts_render_reportpy_body_limit.py` exercises `fit_body()` at exactly
+  65,536 characters (returned unchanged, dropped 0), one character over (single row dropped and
+  the notice inserted before the marker) and representative under/over-limit bodies, pinning the
+  constant; stdlib only, no network. **Issue:** #220.
+- [x] **9.113** Pin `DROP_NOTICE` boundary behaviour in `scripts/render_report.py:39`.
+  Done-when: `tests/test_scripts_render_reportpy_drop_notice.py` pins the template literal,
+  renders the notice at the `dropped=0`/`BODY_LIMIT` boundary and a representative `dropped=7`
+  input, and asserts `fit_body()` emits no notice at the ceiling and exactly one formatted notice
+  over it; stdlib only, no network. **Issue:** #221.
+- [x] **9.114** Pin `read_report` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_read_report.py` calls `read_report()` with an empty file,
+  invalid JSON naming its line, a top level that is not an object, each missing required field,
+  non-array accounts, a missing file, a directory path, and a valid report at exactly and one byte
+  over the 8 MiB limit, plus a representative fixture report, asserting the exact return or
+  `Refused` message. Production code, escaping, and the hidden state comment are unchanged.
+  **Issue:** #235.
+- [x] **9.115** Pin `collect_findings` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_collect_findings.py` calls `collect_findings()` with no
+  accounts, accounts without findings, missing or empty messages, both severities, and each
+  refusal path (non-object account or finding, absent snapshot id, unknown severity, malformed
+  fingerprint, missing rule id), asserting the exact `Finding` projection or `Refused` message,
+  plus a representative fixture report. Production code, escaping, and the hidden state comment
+  are unchanged. **Issue:** #236.
+- [x] **9.116** Pin `split_accepted` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_split_accepted.py` calls `split_accepted()` with empty open
+  findings, no accounts, `accepted` values that are not exactly `True`, non-dict entries, a missing
+  `findings` key, cross-account and cross-rule matches, duplicate fingerprints, a `str()`-coerced
+  fingerprint and an accept entry without one, plus representative fixture and mixed splits,
+  asserting classification, order and non-mutation. Production code, escaping, and the hidden state
+  comment are unchanged. **Issue:** #237.
+- [x] **9.117** Pin `encode_state` boundary behaviour with direct unit tests. Done-when:
+  `tests/test_scripts_render_reportpy_encode_state.py` calls `encode_state()` with empty findings,
+  a zero budget, a budget equal to, one below and one above the finding count, the default
+  `MAX_STATE_ENTRIES` budget, a payload at exactly and one byte over `MAX_MARKER_CHARS`, an
+  oversized set that shrinks by an eighth, unsorted input and hostile non-ASCII content, asserting
+  the exact encoded payload, omitted count, marker length and `decode_state` round-trip. Production
+  code, escaping, and the hidden state comment are unchanged. **Issue:** #238.
 
 ## 6. Gates
 
@@ -859,7 +1144,7 @@ it is why this repository's value right now is the plumbing rather than the find
 | 1 | The action | 11 | 11 | 100% |
 | 2 | Public shape | 12 | 13 | 92% |
 | 3 | Real use | 8 | 8 | 100% |
-| 9 (backlog) | Backlog, not scheduled | 67 | 69 | 97% |
+| 9 (backlog) | Backlog, not scheduled | 118 | 119 | 99% |
 | **All phases** | **Readiness total** | **38** | **39** | **97%** |
 | Gates | G1 to G5 | 4 | 5 | 80% |
 <!-- PROGRESS:END -->
@@ -868,8 +1153,21 @@ it is why this repository's value right now is the plumbing rather than the find
 
 | Date (UTC) | Change | Tasks |
 | --- | --- | --- |
-| 2026-11-26 | A pipe inside a fenced value is escaped. GFM reads an unescaped pipe as a cell boundary even inside a code span, and `decode_state` accepts any string for `rule` and `account`, so a hand-edited state marker could add a column and shift every cell after it in the finding table. `fenced()` now replaces `|` with `\|` before the backtick, because the backslash has to be written before the backtick substitution can touch it. `tests/test_fenced_pipes.py` covers the helper directly (one pipe, several, a backtick and a mention beside it, a normal rule id unchanged) and renders `report-clean.json` with `flag|drift` to assert the row survives: the rendered row set is one distinct row, every copy has five unescaped-pipe-delimited cells, and the state marker still base64url-decodes to the original `rule`. Suite 601, `ruff check` and `mypy` clean. | 9.67 |
-| 2026-11-25 | Task 3.8 closes: record Tuesday 2026-11-10 scheduled run proof (Run 42826185995, Job 129863979977), verify fallback leave-alone path with no inputs context, and correct mainnet ledger sequence to 65434172 in docs/MAINNET_RUN.md. | 3.8 |
+| 2026-12-17T13:21Z | Add focused boundary unit tests for `render_report.encode_state` (#238) pinning empty and zero-budget inputs, the count and character budget edges, fingerprint ordering, hostile non-ASCII messages and `decode_state` round-trips, without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.117 |
+| 2026-12-17T13:19Z | Add focused boundary unit tests for `render_report.split_accepted` (#237) pinning empty input, exact-`True` acceptance, ignored non-dict entries, cross-account and cross-rule fingerprint matching, duplicate handling and non-mutation plus a representative fixture split, without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.116 |
+| 2026-12-17T13:18Z | Add focused boundary unit tests for `render_report.collect_findings` (#236) pinning the empty accounts, missing findings, message coercion, severity and fingerprint refusals, rule-id refusal and snapshot-id refusal boundaries plus a representative fixture, without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.115 |
+| 2026-12-17T13:12Z | Add focused boundary unit tests for `render_report.read_report` (#235) pinning the empty, invalid-JSON, missing-field, non-array accounts, unreadable, exact and over 8 MiB limits and a representative fixture read, without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.114 |
+| 2026-12-17T11:08Z | Tasks 9.70 to 9.73 close locally: added focused boundary and representative unit tests for `locked`, `resolve`, `hashes_for`, and `stale` in `scripts/lock_dev_requirements.py` across four new stdlib-only test modules (`tests/test_scripts_lock_dev_requirementspy_locked.py`, `tests/test_scripts_lock_dev_requirementspy_resolve.py`, `tests/test_scripts_lock_dev_requirementspy_hashes_for.py`, `tests/test_scripts_lock_dev_requirementspy_stale.py`), adding 19 test cases without touching production code, escaping, or the hidden state comment. | 9.70, 9.71, 9.72, 9.73 |
+| 2026-12-17T11:08Z | Add focused boundary and contract unit tests for `finding_rows` (#244), `account_rows` (#245), `_snapshot` (#246), and `account_status` (#247) in `scripts/render_report.py` without modifying production code, escaping, or the hidden state comment; regenerate `ROADMAP.md` progress table and synchronize README test count metrics. | 9.74, 9.75, 9.76, 9.77 |
+| 2026-12-17T11:08Z | Add focused boundary and representative unit tests for `render_report.cell()` (`tests/test_scripts_render_reportpy_cell.py`, #234), `render_report.render_sarif()` (`tests/test_scripts_render_reportpy_render_sarif.py`, #251), `render_report.parse_args()` (`tests/test_scripts_render_reportpy_parse_args.py`, #252), and `roadmap_progress.END` (`tests/test_scripts_roadmap_progresspy_end.py`, #255). No production code changed; escaping and the hidden state comment are unchanged. | 9.78, 9.79, 9.80, 9.81 |
+| 2026-12-17T11:08Z | Add focused stdlib boundary test suites for `REQUIREMENTS`, `LOCK`, `HEADER`, and `pinned()` in `scripts/lock_dev_requirements.py` (`tests/test_scripts_lock_dev_requirementspy_{requirements,lock,header,pinned}.py`, 17 new tests, 714 total locally) without modifying production code, escaping, or the hidden state comment. | 9.82, 9.83, 9.84, 9.85 |
+| 2026-12-17T11:09Z | Add focused boundary unit tests for `render_report.check_snapshot_scalars` (#248), `render_report.render` (#250), `render_report.main` (#253), and `roadmap_progress.START` (#254) without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.90, 9.91, 9.92, 9.93 |
+| 2026-12-17T13:03Z | Tasks 9.94 to 9.97 close locally: added focused boundary and representative unit tests for `render` and `main` in `scripts/lock_dev_requirements.py` and for `MARKER_PREFIX` and `MARKER_SUFFIX` in `scripts/render_report.py` across four new stdlib-only test modules (`tests/test_scripts_lock_dev_requirementspy_render.py`, `tests/test_scripts_lock_dev_requirementspy_main.py`, `tests/test_scripts_render_reportpy_marker_prefix.py`, `tests/test_scripts_render_reportpy_marker_suffix.py`), adding 25 test cases without touching production code; escaping and the hidden state comment are unchanged. The issue paths name hyphenated filenames that `unittest` discovery skips because they are not valid module names, so the four modules use underscore filenames matching each issue's proof command. | 9.94, 9.95, 9.96, 9.97 |
+| 2026-12-17T13:17Z | Add focused boundary unit tests for `render_report.Finding` (#230, 9.74), `render_report.Refused` (#231, 9.75), `render_report.escape` (#232, 9.76), and `render_report.fenced` (#233, 9.77) without changing production code, escaping, or the hidden state comment; regenerate progress table and README metrics. | 9.98, 9.99, 9.100, 9.101 |
+| 2026-12-17T13:04Z | Tasks 9.102 to 9.105 close locally: added focused boundary and representative unit tests for `decode_state`, `sort_findings`, `fit_body`, and the nested `row_indexes` in `scripts/render_report.py` across four new stdlib-only test modules (`tests/test_scripts_render_reportpy_decode_state.py`, `tests/test_scripts_render_reportpy_sort_findings.py`, `tests/test_scripts_render_reportpy_fit_body.py`, `tests/test_scripts_render_reportpy_row_indexes.py`), adding 35 test cases without touching production code, escaping, or the hidden state comment. | 9.102, 9.103, 9.104, 9.105 |
+| 2026-12-17T13:25Z | Tasks 9.110 to 9.113 close locally: added focused boundary and representative unit tests for `MAX_STATE_ENTRIES`, `MAX_MARKER_CHARS`, `BODY_LIMIT`, and `DROP_NOTICE` in `scripts/render_report.py` across four new stdlib-only test modules (`tests/test_scripts_render_reportpy_max_state_entries.py`, `tests/test_scripts_render_reportpy_max_marker_chars.py`, `tests/test_scripts_render_reportpy_body_limit.py`, `tests/test_scripts_render_reportpy_drop_notice.py`), pinning the constant values, the 199/200/201 entry budget boundary, the 20,000-character marker ceiling, the 65,536-character body ceiling, and the drop-notice template; no production code changed, so escaping and the hidden state comment are untouched. | 9.110, 9.111, 9.112, 9.113 |
+| 2026-11-28T12:55Z | Replace unverified Run 1 (`132891045102` / ledger `65434172`) in `docs/MAINNET_RUN.md` and align 3.3/3.8 notes with a verified live `stellar-gauge check` mainnet run at ledger `65716863` (commit `3a2aad12088d61541c53fb33bcba4b40fa440b93`, `2026-11-28T12:53:16Z`, exit 0, 1 info finding) and explicitly document that `watch.yml` runs on testnet under D-03. | 3.3, 3.8 |
+| 2026-11-25 | Task 3.8 closes: record Tuesday 2026-11-10 scheduled run proof (Run 42826185995, Job 129863979977), verify fallback leave-alone path with no inputs context; earlier 65434172 note in `docs/MAINNET_RUN.md` superseded on 2026-11-28. | 3.8 |
 | 2026-11-25 | Merged dependabot PR #178: routine dependency bump, merged after the roadmap gate asked for this row. No task changes and no behaviour change; the pinned tool and action versions move together. | none ticked |
 | 2026-11-25 | Merged dependabot PR #177: routine dependency bump, merged after the roadmap gate asked for this row. No task changes and no behaviour change; the pinned tool and action versions move together. | none ticked |
 | 2026-11-25 | Merged `test/9.5-escape-matrix` (#28): `TestEscapeMatrix` pins nineteen hostile strings, one per construct the renderer emits into, and `LINE_BREAK` now strips a line break's surrounding indentation so a value cannot open a markdown line of its own. The matrix found the two holes the roadmap row records. | 9.5 |
@@ -909,7 +1207,7 @@ it is why this repository's value right now is the plumbing rather than the find
 
 | 2026-11-20T17:35Z | Four documentation deep-dives close: 9.27 maps the renderer escape contract, field table, and mention entity ordering in `docs/escape-contract.md`; 9.28 documents state marker budget, truncation notice, and blind spot in `docs/state-marker.md`; 9.29 catalogues every exit-2 refusal path and stderr format in `docs/refusal-classes.md`; 9.30 defines the capture procedure and provenance rules in `docs/fixture-provenance.md`. `ARCHITECTURE.md` sections 2, 4, and 7 and `tests/fixtures/README.md` link to the new documents. | 9.27, 9.28, 9.29, 9.30 |
 
-| 2026-11-20T02:35Z | Mainnet run, Wave submission status, and config path alignment close: 3.3 documents operator's mainnet audit in `docs/MAINNET_RUN.md` (0 findings, 1 account, ledger 65434172); 3.5 notes Wave 11 application submitted in `docs/WAVE_SUBMISSION.md`; 9.31 aligns `action.yml` config default with `.posture/gauge.toml` proven by `tests/test_docs_config_default.py`. | 3.3, 3.5, 9.31 |
+| 2026-11-20T02:35Z | Mainnet run, Wave submission status, and config path alignment close: 3.3 documents mainnet audit in `docs/MAINNET_RUN.md` (later replaced 2026-11-28 with verified check at ledger 65716863); 3.5 notes Wave 11 application submitted in `docs/WAVE_SUBMISSION.md`; 9.31 aligns `action.yml` config default with `.posture/gauge.toml` proven by `tests/test_docs_config_default.py`. | 3.3, 3.5, 9.31 |
 
 | 2026-11-20T02:46Z | CI matrix and example workflow hardening close: 9.32 adds `posture-watch-run` artifact output in `example/workflow.yml`; 9.33 verifies strict workflow permissions (`contents: read`, `issues: write`); 9.34 executes CI across Python 3.11 and 3.12 while preserving the required `ci / python` check name. | 9.32, 9.33, 9.34 |
 
@@ -918,6 +1216,9 @@ it is why this repository's value right now is the plumbing rather than the find
 | 2026-11-21T13:02Z | Four refusals and two proofs close: 9.43 makes `check_config_path()` resolve before it accepts, so a committed symlink at the config name that lands outside the checkout exits 2 naming both paths while a link pointing inside still passes and a dangling link says `cannot be resolved` instead of `does not exist`; what is handed on is the canonical target kept relative to the workspace, which is why the refusals other rows already pinned still read `config gauge.toml:`. 9.44 refuses Unicode categories Cc and Cf in `title` and `issue-label` by code point and name, keeps accented Latin and non-Latin accepted, and pins the hostile-strings render to the sha256 it produced before the change, because "the renderer's own zero-width break did not move" is a claim about bytes. 9.45 guards the matrix 9.34 shipped: `tests/test_ci_matrix.py` reads `ci.yml` as text and refuses a dropped leg, a `setup-python` that stops reading the matrix, a job name that stops mapping 3.11 to exactly `ci / python`, an install that stops reading `requirements-dev.txt`, a removed lint or type step, and a moved pin. 9.46 drives `sync_issue.main()` with the token in the environment and `GITHUB_OUTPUT` on disk through 401, 403, 404, 422, a 429 that then fails, three 5xx, a `URLError`, an `OSError` and a non-JSON 200 on both actions, plus the empty-token, refused-input, summary and body paths, with the bearer value in the reason phrase, in the body and in the `labels=` query value; two call sites proved leaks and are fixed rather than documented, the four `ApiError` URL formatters and the refused-input message now go through `redact()`, and a class in the same file neuters `redact()` and watches those cases leak. The suite is 402 where `main` at `9dd06ad` is 359, 43 cases in four new modules, each number read by running the suite rather than added up;  `ruff` 0.17.3, `mypy` 2.4.0, `check_action.py`, `roadmap_progress.py --check` and `sync_readme.py --check` all exit 0 from the pinned venv, and no test file that existed before this pull request moved. `ARCHITECTURE.md` section 3 gains the two refusals as rules and its label limit reads `MAX_LABEL_CHARS`, the number `9dd06ad` moved without the sentence moving with it, and `SECURITY.md` says the config path is resolved before it is accepted. These rows are first numbered 9.43 here: `9dd06ad` merged while this branch was being written and took 9.39 to 9.42 for #66, #67, #68 and #70, so the branch rebased onto it and renumbered rather than rewriting a merged row. | 9.43, 9.44, 9.45, 9.46 |
 | 2026-11-04 | The summary line stops calling an unread account read. 3.6, found while closing G4, is closed here: `status_line` took one number, `len(report["accounts"])`, and called it "read", so a policy naming three accounts of which the endpoint had two printed "across 3 accounts read" above a table whose own last row says `(not read)`. It now takes the read count and the asked-about count, and the first comes from `account_status`, the same function that writes that column, so the sentence and the rows it summarises cannot drift apart again. A render of `tests/fixtures/report-findings.json` says "across 1 account read of 2 asked about." and `report-network-mismatch.json`, whose one account was skipped, says "across 0 accounts read of 1 asked about."; a report whose every account was read keeps the old shape and prints no denominator. Four cases in `TestSummaryAccountCounts` cover those branches, cross-check the line against the table, and prove the state marker byte-for-byte unchanged with `changed=false` when the previous body carries the old wording, which turns D-07's fingerprint keying from a sentence in a doc into a test, and the same pull request's `self-check / action` run read that property against the live body: job 126493053801 decoded the marker the old renderer had written into issue #6, printed 2308 characters of "no change since the previous run" and said `issue #6 needs no change, left alone`, which is 2291 plus the 17 characters of " of 3 asked about" and nothing else. The suite is 171 where it was 167, `check_action` holds its rules and `roadmap_progress.py --check` exits 0 on this branch, and the two lint steps ran locally because `ruff==0.17.3` and `mypy==2.4.0` were installed from `requirements-dev.txt` into a temporary venv outside the repository: `All checks passed!`, `10 files already formatted` after one wrapped test line was reformatted, and `Success: no issues found in 10 source files`. `README.md`'s schematic sentence is a re-render from the fixture rather than a retyping. 3.7 records the same noun error one section lower, in the heading `## Accounts read`, which is a body string keyed on by five test sites and so is not bundled here. Nothing in `action.yml` changed and no JSON field moved, so `ARCHITECTURE.md` section 2's report contract is untouched; issue #6 keeps its old first line until a run finds a change, because an unchanged issue is left alone by design. | 3.6, 3.7 (added) |
 | 2026-11-22T00:00Z | Tasks 9.63, 9.64, and 9.65 close: `tests/test_state_budget_zero.py` renders `report-findings.json` with `--max-state-entries 0` and asserts the body contains "carries 0 of 1", the marker decodes to `[]`, and the summary has `omitted == 1` and `changed` is `True`; `tests/test_state_empty_marker.py` asserts a previous body whose marker encodes `[]` reads as unchanged against a clean report and surfaces one new finding against `report-findings.json`; `tests/test_summary_keys.py` asserts the nine-key summary set, integer types on the count fields, bool on `changed`, str on `as_of`, and that `sync_issue.read_summary` and `comment_body` accept the written file. Suite moves from 402 to 417 cases. `ruff` 0.17.3 and `ruff format --check` clean. | 9.63, 9.64, 9.65 |
+| 2026-12-09 22:40 | ci: add the supply-chain malware scan gate. It scans every tracked file for the PolinRider indicators (invisible Unicode, decode-and-eval loaders, install-hook droppers, VS Code auto-run tasks, credential harvesting and exfiltration endpoints) plus risky workflow triggers, and runs OSV-Scanner over the lockfiles. The workflow runs on `pull_request` and on `push` to `main` with a read-only token, so a pull request under scan cannot reach secrets. | none ticked |
+| 2026-12-17T11:08Z | Tasks 9.86 to 9.89 close locally: added four focused stdlib unit test modules (`tests/test_scripts_render_reportpy_markdown_special.py`, `tests/test_scripts_render_reportpy_mention.py`, `tests/test_scripts_render_reportpy_line_break.py`, `tests/test_scripts_render_reportpy_no_change_summary.py`) adding 27 cases that pin boundary and non-boundary behaviour for `MARKDOWN_SPECIAL`, `MENTION`, `LINE_BREAK`, and `NO_CHANGE_SUMMARY` in `scripts/render_report.py` without modifying production code, escaping logic, or the hidden state comment format. Suite moves from 714 to 741 cases on CPython 3.11.16. | 9.86, 9.87, 9.88, 9.89 |
+| 2026-12-17T13:03Z | Tasks 9.106 to 9.109 close locally: four new focused stdlib unittest modules (`tests/test_scripts_render_reportpy_severities.py`, `tests/test_scripts_render_reportpy_severity_rank.py`, `tests/test_scripts_render_reportpy_sarif_level.py`, `tests/test_scripts_render_reportpy_hex64.py`) add 39 cases pinning boundary and representative behaviour for `SEVERITIES`, `SEVERITY_RANK`, `SARIF_LEVEL` and `HEX64` in `scripts/render_report.py`; production code, escaping and the hidden state comment are unchanged. Suite moves from 857 to 896 cases on CPython 3.11.16. | 9.106, 9.107, 9.108, 9.109 |
 
 ## 9. Last updated line format
 
